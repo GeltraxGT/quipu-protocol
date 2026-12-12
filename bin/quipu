@@ -1,0 +1,189 @@
+#!/usr/bin/env python3
+"""quipu — command line interface for the Quipu Protocol.
+
+Subcommands:
+    demo    encode sample records, print the cords, decode them back
+    bench   run the seeded benchmark (bench/bench.py)
+    encode  JSON records (stdin or file) -> quipu JSON
+    decode  quipu JSON (stdin or file) -> JSON records [--recover]
+
+Exit codes: 0 success, 1 data/IO error, 2 core library unavailable
+(Slice A not merged yet) or usage error. Without the core, every
+subcommand except --help refuses with exit 2 rather than fabricating
+output. Standard library only.
+"""
+import argparse
+import importlib.util
+import json
+import pathlib
+import sys
+
+REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
+
+SAMPLE_RECORDS = [
+    {"maize": 120, "potatoes": 45, "llamas": 3},
+    {"maize": 0, "potatoes": 101, "llamas": 1},
+    {"maize": 999, "potatoes": 9, "llamas": 10},
+]
+
+
+def load_core():
+    """Import the Slice A core, or return None if unavailable."""
+    bench_path = REPO_ROOT / "bench" / "bench.py"
+    spec = importlib.util.spec_from_file_location("quipu_bench", bench_path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    try:
+        return module.load_core(), module
+    except module.CoreUnavailable as exc:
+        print(f"quipu: {exc}", file=sys.stderr)
+        return None, module
+
+
+def read_input(path):
+    if path and path != "-":
+        return pathlib.Path(path).read_text()
+    return sys.stdin.read()
+
+
+def write_output(path, text):
+    if path and path != "-":
+        pathlib.Path(path).write_text(text)
+    else:
+        sys.stdout.write(text)
+
+
+def describe_cord(cord):
+    knots = ", ".join(
+        f"{k.kind}@place{k.place}x{k.turns}" for k in cord.knots
+    ) or "(no knots)"
+    label = cord.label or "(label faded)"
+    return f"  [{cord.colour}] {label}: {knots}"
+
+
+def cmd_demo(core, _args):
+    quipu_obj = core.encode_records(SAMPLE_RECORDS)
+    print("Quipu Protocol demo — sample records:")
+    print(json.dumps(SAMPLE_RECORDS, indent=2))
+    print(f"\nCords ({len(quipu_obj.cords)} data + summary):")
+    for cord in quipu_obj.cords:
+        print(describe_cord(cord))
+    if quipu_obj.summary is not None:
+        print("Summary cord (grand total):")
+        print(describe_cord(quipu_obj.summary))
+    size = core.physical_size(quipu_obj)
+    print(f"\nPhysical size (model): {size}")
+    decoded = core.decode(quipu_obj)
+    print(f"\nDecoded back: {json.dumps(decoded)}")
+    if decoded != SAMPLE_RECORDS:
+        print("quipu: demo round-trip mismatch", file=sys.stderr)
+        return 1
+    print("Round-trip OK. Honest note: this loses to JSON/CSV on size; "
+          "run `quipu bench` for the numbers.")
+    return 0
+
+
+def cmd_bench(_core, bench_module, args):
+    bench_argv = ["--seed", str(args.seed), "--trials", str(args.trials)]
+    if args.stdout:
+        bench_argv.append("--stdout")
+    if args.out:
+        bench_argv += ["--out", args.out]
+    return bench_module.main(bench_argv)
+
+
+def cmd_encode(core, args):
+    try:
+        records = json.loads(read_input(args.input))
+    except (OSError, json.JSONDecodeError) as exc:
+        print(f"quipu: cannot read records JSON: {exc}", file=sys.stderr)
+        return 1
+    if not isinstance(records, list) or not all(
+            isinstance(r, dict) for r in records):
+        print("quipu: records must be a JSON list of objects",
+              file=sys.stderr)
+        return 1
+    try:
+        quipu_obj = core.encode_records(records)
+    except core.QuipuError as exc:
+        print(f"quipu: encode failed: {exc}", file=sys.stderr)
+        return 1
+    try:
+        write_output(args.output,
+                     json.dumps(core.to_dict(quipu_obj), indent=2) + "\n")
+    except OSError as exc:
+        print(f"quipu: cannot write output: {exc}", file=sys.stderr)
+        return 1
+    return 0
+
+
+def cmd_decode(core, args):
+    try:
+        data = json.loads(read_input(args.input))
+    except (OSError, json.JSONDecodeError) as exc:
+        print(f"quipu: cannot read quipu JSON: {exc}", file=sys.stderr)
+        return 1
+    try:
+        quipu_obj = core.from_dict(data)
+        records = core.decode(quipu_obj, recover=args.recover)
+    except core.QuipuError as exc:
+        print(f"quipu: decode failed: {exc}", file=sys.stderr)
+        return 1
+    try:
+        write_output(args.output, json.dumps(records, indent=2) + "\n")
+    except OSError as exc:
+        print(f"quipu: cannot write output: {exc}", file=sys.stderr)
+        return 1
+    return 0
+
+
+def build_parser():
+    parser = argparse.ArgumentParser(
+        prog="quipu",
+        description="Knotted-cord records: encode/decode/demo/bench. "
+                    "Exit 0 ok, 1 data error, 2 core unavailable/usage.")
+    sub = parser.add_subparsers(dest="command", required=True)
+    sub.add_parser("demo", help="encode sample records and decode them back")
+    bench = sub.add_parser("bench", help="run the seeded benchmark")
+    bench.add_argument("--seed", type=int, default=20261213)
+    bench.add_argument("--trials", type=int, default=200)
+    bench.add_argument("--out", default=None,
+                       help="results path (default bench/results.json)")
+    bench.add_argument("--stdout", action="store_true",
+                       help="print results instead of writing a file")
+    encode = sub.add_parser("encode", help="JSON records -> quipu JSON")
+    encode.add_argument("input", nargs="?", default="-",
+                        help="input file (default stdin)")
+    encode.add_argument("-o", "--output", default="-",
+                        help="output file (default stdout)")
+    decode = sub.add_parser("decode", help="quipu JSON -> JSON records")
+    decode.add_argument("input", nargs="?", default="-",
+                        help="input file (default stdin)")
+    decode.add_argument("-o", "--output", default="-",
+                        help="output file (default stdout)")
+    decode.add_argument("--recover", action="store_true",
+                        help="reconstruct one missing/corrupt cord "
+                             "from the summary total")
+    return parser
+
+
+def main(argv=None):
+    args = build_parser().parse_args(argv)
+    core, bench_module = load_core()
+    if core is None:
+        return 2
+    if args.command == "demo":
+        return cmd_demo(core, args)
+    if args.command == "bench":
+        return cmd_bench(core, bench_module, args)
+    if args.command == "encode":
+        return cmd_encode(core, args)
+    if args.command == "decode":
+        return cmd_decode(core, args)
+    return 2  # unreachable: argparse enforces the subcommand set
+
+
+if __name__ == "__main__":
+    sys.exit(main())
