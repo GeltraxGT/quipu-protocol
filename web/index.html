@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quipu Protocol — knotted-cord records demo</title>
+<meta name="description" content="In-browser simulation of knotted-cord records with checksum knots and a summary cord.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M2 3h12' stroke='%232b2118' stroke-width='2'/%3E%3Cpath d='M5 3v10M11 3v10' stroke='%23b03030' stroke-width='2'/%3E%3Ccircle cx='5' cy='8' r='2' fill='%23c98a1b'/%3E%3Ccircle cx='11' cy='11' r='2' fill='%2335508f'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="loading" role="status" aria-live="polite">
+  <p><strong>Loading the quipu demo…</strong></p>
+  <p>Tying the sample cords. If this stays, JavaScript may be disabled.</p>
+</div>
+
+<header>
+  <p class="eyebrow">Crazy Concepts · research toy</p>
+  <h1>Quipu Protocol</h1>
+  <p class="lede">Records as knots on hanging cords: digit by knot type and
+  decimal place, field by cord colour, guarded by a checksum knot on every
+  cord and a summary cord holding the grand total.</p>
+  <p class="sim-label"><strong>In-browser simulation.</strong> Everything on
+  this page runs locally in your browser with sample data. No server, no
+  account, no external resources. Inspired by Inca quipu — not a claim of
+  historical accuracy.</p>
+</header>
+
+<main>
+  <section aria-labelledby="records-h">
+    <h2 id="records-h">1 · Sample records (edit them — cords re-tie live)</h2>
+    <p>Each field of each record becomes one cord. Values are whole numbers
+    0–999999; negatives are rejected, as in the core library.</p>
+    <div id="records"></div>
+    <p id="input-error" class="error" role="alert" hidden></p>
+    <div class="row">
+      <button type="button" id="add-record">Add record</button>
+      <button type="button" id="reset-records">Reset sample records</button>
+    </div>
+  </section>
+
+  <section aria-labelledby="cords-h">
+    <h2 id="cords-h">2 · The cords</h2>
+    <p>Read top to bottom: highest decimal place first, units last, then the
+    checksum knot (ringed, labelled “check”). A zero digit is an empty space —
+    no knot at that place. The last cord, labelled “summary”, encodes the
+    grand total of every value.</p>
+    <div id="stage">
+      <svg id="quipu-svg" role="img" aria-label="Quipu cords hanging from a main cord"></svg>
+    </div>
+    <ul class="legend">
+      <li><span class="swatch single" aria-hidden="true"></span> single knot — digit at tens place or above (turns = digit)</li>
+      <li><span class="swatch long" aria-hidden="true"></span> long knot — units digit 2–9 (turns = digit)</li>
+      <li><span class="swatch figure8" aria-hidden="true"></span> figure-8 knot — units digit 1</li>
+      <li><span class="swatch checksum" aria-hidden="true"></span> checksum knot — turns = (value×7 + digit sum) mod 9 + 1</li>
+    </ul>
+    <div id="cord-list" aria-label="Cord details in words"></div>
+  </section>
+
+  <section aria-labelledby="damage-h">
+    <h2 id="damage-h">3 · Damage it, then decode</h2>
+    <div class="row">
+      <label for="cord-select">Cord to damage</label>
+      <select id="cord-select"></select>
+    </div>
+    <div class="row">
+      <button type="button" id="cut">✂ Cut cord</button>
+      <button type="button" id="slip">Slip a knot (+1 turn)</button>
+      <button type="button" id="fade">Fade colour</button>
+      <button type="button" id="repair">Re-tie (undo damage)</button>
+    </div>
+    <div class="row">
+      <label><input type="checkbox" id="recover" checked>
+        Attempt recovery from the summary cord</label>
+    </div>
+    <p id="verdict" class="verdict" role="status" aria-live="polite">Decode verdict: not decoded yet.</p>
+    <div class="row">
+      <button type="button" id="decode">Decode now</button>
+    </div>
+    <pre id="decoded" aria-label="Decoded records"></pre>
+  </section>
+
+  <section aria-labelledby="counters-h">
+    <h2 id="counters-h">4 · Honest counters</h2>
+    <dl class="counters">
+      <div><dt>Knots tied</dt><dd id="c-knots">–</dd></div>
+      <div><dt>Cords (incl. summary)</dt><dd id="c-cords">–</dd></div>
+      <div><dt>Cord length (model)</dt><dd id="c-metres">–</dd></div>
+      <div><dt>Quipu as JSON bytes</dt><dd id="c-qbytes">–</dd></div>
+      <div><dt>Same records as JSON bytes</dt><dd id="c-jbytes">–</dd></div>
+      <div><dt>Size verdict</dt><dd id="c-ratio">–</dd></div>
+    </dl>
+    <p class="note">Length model: 0.30&nbsp;m per cord plus 0.02&nbsp;m per knot
+    cluster. Expect the quipu to lose on size against JSON — knots buy tactile
+    reading and damage detection, not compression. The benchmark in the repo
+    publishes the measured numbers.</p>
+  </section>
+
+  <section aria-labelledby="how-h">
+    <h2 id="how-h">How reading works</h2>
+    <ol>
+      <li>Colour (plus its written label) says which field a cord holds.</li>
+      <li>Knot position says the decimal place; knot turns say the digit.</li>
+      <li>The checksum knot is recomputed from the value read; a mismatch
+      means the cord was damaged — detected in words, never by colour alone.</li>
+      <li>If exactly one cord is cut or corrupt and the summary cord is
+      intact, its value is rebuilt arithmetically:
+      summary total − sum of the rest. That is arithmetic, not magic, and it
+      cannot fix two damaged cords.</li>
+      <li>A faded colour still decodes from its label. Lose both colour and
+      label and the cord is unreadable.</li>
+    </ol>
+  </section>
+</main>
+
+<footer>
+  <p>Quipu Protocol — a research example. No confidentiality, no authenticity:
+  anyone who can touch the cords can read or re-tie them.</p>
+</footer>
+<noscript><p class="error">This simulation needs JavaScript; the cords cannot be tied without it.</p></noscript>
+<script src="quipu.js"></script>
+</body>
+</html>
