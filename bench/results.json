@@ -1,0 +1,147 @@
+{
+  "seed": 20261213,
+  "trials_per_damage": 200,
+  "analogy": "cut cord ~ truncate serialised bytes at a seeded position; slipped knot ~ flip one digit character to a different digit; faded colour ~ no text analogue (reported not_applicable for JSON/CSV). JSON/CSV have no checksum/summary, so recovery is 0 by construction. Detection (text) = damaged bytes fail to parse as the same schema; silent corruption = parse to different records.",
+  "physical_model": "0.30 m per cord + 0.02 m per knot cluster (model, not a measurement; see SPEC.md)",
+  "size": {
+    "small_ledger": {
+      "records": 5,
+      "fields": [
+        "maize",
+        "potatoes",
+        "llamas"
+      ],
+      "quipu_serialized_bytes": 2957,
+      "quipu_knots": 39,
+      "quipu_cords": 16,
+      "quipu_cord_metres": 5.58,
+      "json_bytes": 192,
+      "csv_bytes": 63,
+      "quipu_to_json_ratio": 15.401,
+      "quipu_to_csv_ratio": 46.937
+    },
+    "census_like_200": {
+      "records": 200,
+      "fields": [
+        "household",
+        "maize",
+        "potatoes",
+        "llamas"
+      ],
+      "quipu_serialized_bytes": 193446,
+      "quipu_knots": 2838,
+      "quipu_cords": 801,
+      "quipu_cord_metres": 297.06,
+      "json_bytes": 11371,
+      "csv_bytes": 3002,
+      "quipu_to_json_ratio": 17.012,
+      "quipu_to_csv_ratio": 64.439
+    },
+    "sparse": {
+      "records": 60,
+      "fields": [
+        "maize",
+        "potatoes",
+        "llamas"
+      ],
+      "quipu_serialized_bytes": 22382,
+      "quipu_knots": 252,
+      "quipu_cords": 181,
+      "quipu_cord_metres": 59.34,
+      "json_bytes": 2198,
+      "csv_bytes": 419,
+      "quipu_to_json_ratio": 10.183,
+      "quipu_to_csv_ratio": 53.418
+    }
+  },
+  "damage": {
+    "dataset": "census_like_200",
+    "quipu": {
+      "cut_cord": {
+        "trials": 200,
+        "detected": 0,
+        "recovered": 200,
+        "silent": 0,
+        "intact": 0,
+        "detection_rate": 0.0,
+        "recovery_rate": 1.0,
+        "silent_corruption_rate": 0.0,
+        "intact_rate": 0.0
+      },
+      "slip_knot": {
+        "trials": 200,
+        "detected": 0,
+        "recovered": 200,
+        "silent": 0,
+        "intact": 0,
+        "detection_rate": 0.0,
+        "recovery_rate": 1.0,
+        "silent_corruption_rate": 0.0,
+        "intact_rate": 0.0
+      },
+      "fade_colour": {
+        "trials": 200,
+        "detected": 0,
+        "recovered": 0,
+        "silent": 0,
+        "intact": 200,
+        "detection_rate": 0.0,
+        "recovery_rate": 0.0,
+        "silent_corruption_rate": 0.0,
+        "intact_rate": 1.0
+      }
+    },
+    "text": {
+      "json": {
+        "truncate": {
+          "trials": 200,
+          "detected": 200,
+          "recovered": 0,
+          "silent": 0,
+          "intact": 0,
+          "detection_rate": 1.0,
+          "recovery_rate": 0.0,
+          "silent_corruption_rate": 0.0,
+          "intact_rate": 0.0
+        },
+        "flip_digit": {
+          "trials": 200,
+          "detected": 7,
+          "recovered": 0,
+          "silent": 193,
+          "intact": 0,
+          "detection_rate": 0.035,
+          "recovery_rate": 0.0,
+          "silent_corruption_rate": 0.965,
+          "intact_rate": 0.0
+        },
+        "fade_colour": "not_applicable"
+      },
+      "csv": {
+        "truncate": {
+          "trials": 200,
+          "detected": 200,
+          "recovered": 0,
+          "silent": 0,
+          "intact": 0,
+          "detection_rate": 1.0,
+          "recovery_rate": 0.0,
+          "silent_corruption_rate": 0.0,
+          "intact_rate": 0.0
+        },
+        "flip_digit": {
+          "trials": 200,
+          "detected": 0,
+          "recovered": 0,
+          "silent": 200,
+          "intact": 0,
+          "detection_rate": 0.0,
+          "recovery_rate": 0.0,
+          "silent_corruption_rate": 1.0,
+          "intact_rate": 0.0
+        },
+        "fade_colour": "not_applicable"
+      }
+    }
+  }
+}
